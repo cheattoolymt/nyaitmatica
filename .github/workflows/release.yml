@@ -1,0 +1,85 @@
+name: Release assets
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag (for example v0.11)
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-assets-${{ github.event.release.tag_name || inputs.tag }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag }}
+    steps:
+      - name: Validate the release tag
+        shell: bash
+        run: |
+          if [[ ! "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]{2}$ ]]; then
+            echo "::error::Expected a version tag such as v0.11."
+            exit 1
+          fi
+          echo "MOD_VERSION=${RELEASE_TAG#v}" >> "$GITHUB_ENV"
+
+      - name: Check out the release source
+        uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ env.RELEASE_TAG }}
+          persist-credentials: false
+
+      - name: Set up Java 8
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '8'
+
+      - name: Build Nyaitmatica and MaLiLib
+        run: ./gradlew --no-daemon :build :malilib:build
+
+      - name: Package and verify release assets
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+          from zipfile import ZipFile, ZIP_DEFLATED
+
+          version = os.environ["MOD_VERSION"]
+          prefix = f"Nyaitmatica-1.12.2-{version}"
+          mod = Path(f"build/libs/nyaitmatica-1.12.2-{version}.jar")
+          library, = Path("dependencies/malilib/build/libs").glob("malilib-forge-1.12.2-*.jar")
+          with ZipFile(mod) as jar:
+              metadata, = json.loads(jar.read("mcmod.info"))
+              if metadata["version"] != version:
+                  raise SystemExit(f"Release tag and JAR version differ: {version} vs {metadata['version']}")
+
+          with ZipFile(f"{prefix}.zip", "w", ZIP_DEFLATED) as bundle:
+              for jar in (mod, library):
+                  bundle.write(jar, f"{prefix}/mods/{jar.name}")
+              for name in ("README.md", "PORTING.md", "TEST-RESULTS.md", "COPYING.txt", "COPYING.LESSER.txt"):
+                  bundle.write(name, f"{prefix}/{name}")
+              for license_file in sorted(Path("licenses").glob("*.txt")):
+                  bundle.write(license_file, f"{prefix}/{license_file.as_posix()}")
+          PY
+
+      - name: Attach assets to the existing release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release upload "$RELEASE_TAG" \
+            "build/libs/nyaitmatica-1.12.2-$MOD_VERSION.jar" \
+            "Nyaitmatica-1.12.2-$MOD_VERSION.zip" --clobber
