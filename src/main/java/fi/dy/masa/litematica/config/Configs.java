@@ -51,8 +51,12 @@ public class Configs implements IConfigHandler
         public static final ConfigString        TOOL_ITEM               = new ConfigString(     "toolItem", "minecraft:stick", "The item to use as the \"tool\" for selections etc.");
         public static final ConfigBoolean       TOOL_ITEM_ENABLED       = new ConfigBoolean(    "toolItemEnabled", true, "If true, then the \"tool\" item can be used to control selections etc.", "Tool Item Enabled");
 
+        public static final ConfigBoolean RESTORE_PLACEMENT_ON_REOPEN = new ConfigBoolean(
+                "restorePlacementOnReopen", true, "Reuse the last placement when opening the same schematic in this world or dimension.");
+
         public static final ImmutableList<IConfigBase> OPTIONS = ImmutableList.of(
                 AREAS_PER_WORLD,
+                RESTORE_PLACEMENT_ON_REOPEN,
                 BETTER_RENDER_ORDER,
                 CHANGE_SELECTED_CORNER,
                 EASY_PLACE_MODE,

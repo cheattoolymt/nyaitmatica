@@ -8,14 +8,11 @@
         "url": "https://github.com/cheattoolymt/nyaitmatica",
         "updateUrl": "",
         "authorList": [
-            "masa",
-            "Jadran \"Lunatrius\" Kotnik (Printer)"
+            "cheattoolymt"
         ],
-        "credits": "Based on Litematica by masa and Schematica by Lunatrius.",
+        "credits": "Based on Litematica and MaLiLib by masa, and Schematica by Lunatrius.",
         "logoFile": "nyaitmatica-logo.png",
         "screenshots": [],
-        "dependencies": [
-            "malilib"
-        ]
+        "dependencies": []
     }
 ]

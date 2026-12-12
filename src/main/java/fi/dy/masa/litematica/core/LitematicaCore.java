@@ -28,6 +28,7 @@ public class LitematicaCore implements IFMLLoadingPlugin
 
         if (loadCore)
         {
+            Mixins.addConfiguration("mixins.malilib.json");
             Mixins.addConfiguration("mixins.litematica.json");
         }
     }

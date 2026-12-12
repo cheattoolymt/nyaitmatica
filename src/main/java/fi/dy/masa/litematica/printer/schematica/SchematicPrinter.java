@@ -13,12 +13,14 @@ import fi.dy.masa.litematica.printer.PrinterConfig;
 import fi.dy.masa.litematica.printer.schematica.Constants;
 import fi.dy.masa.litematica.Litematica;
 import net.minecraft.block.Block;
+import net.minecraft.block.BlockFalling;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.entity.EntityPlayerSP;
 import net.minecraft.client.multiplayer.WorldClient;
 import net.minecraft.entity.player.InventoryPlayer;
 import net.minecraft.inventory.ClickType;
+import net.minecraft.init.Blocks;
 import net.minecraft.item.ItemBucket;
 import net.minecraft.item.ItemStack;
 import net.minecraft.network.play.client.CPacketEntityAction;
@@ -35,7 +37,9 @@ import net.minecraftforge.fluids.BlockFluidBase;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 public class SchematicPrinter {
     public static final SchematicPrinter INSTANCE = new SchematicPrinter();
@@ -46,6 +50,7 @@ public class SchematicPrinter {
     private boolean isPrinting = false;
 
     private PrinterSchematic schematic = null;
+    private final Set<BlockPos> pendingSupportUpdates = new HashSet<>();
     private final HashMap<BlockPos, Byte> timeout = new HashMap<>();
     private HashMap<BlockPos, Integer> syncBlacklist = new HashMap<BlockPos, Integer>();
 
@@ -83,6 +88,18 @@ public class SchematicPrinter {
     public void refresh() {
         this.timeout.clear();
         this.syncBlacklist.clear();
+    }
+
+    public void resetPendingSupportUpdates() {
+        this.pendingSupportUpdates.clear();
+    }
+
+    public void onServerBlockUpdate(final BlockPos pos) {
+        this.pendingSupportUpdates.remove(pos);
+    }
+
+    public void onClientChunkUnload(final int x, final int z) {
+        this.pendingSupportUpdates.removeIf(pos -> (pos.getX() >> 4) == x && (pos.getZ() >> 4) == z);
     }
 
     public boolean print(final WorldClient world, final EntityPlayerSP player, final Vec3d playerPosition) {
@@ -204,6 +221,10 @@ public class SchematicPrinter {
             return false;
         }
 
+        if (isFallingBlock(blockState.getBlock()) && !hasStableSupport(world, realPos)) {
+            return false;
+        }
+
         final ItemStack itemStack = BlockStateToItemStack.getItemStack(blockState, new RayTraceResult(player), schematicWorld, realPos, player);
         if (itemStack.isEmpty()) {
             Litematica.logger.debug("{} is missing a mapping!", blockState);
@@ -211,9 +232,36 @@ public class SchematicPrinter {
         }
 
         if (placeBlock(world, player, realPos, blockState, itemStack)) {
+            // processRightClickBlock may place the block locally before the server accepts it.
+            // A falling block in this or the next pass must not use that predicted support.
+            if (world.getBlockState(realPos) != realBlockState) {
+                this.pendingSupportUpdates.add(realPos);
+            }
             markTimeout(realPos);
 
             if (!PrinterConfig.PLACE_INSTANTLY.getBooleanValue()) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static boolean isFallingBlock(final Block block) {
+        return block instanceof BlockFalling || block == Blocks.DRAGON_EGG;
+    }
+
+    private boolean hasStableSupport(final WorldClient world, final BlockPos pos) {
+        for (BlockPos support = pos.down(); support.getY() >= 0; support = support.down()) {
+            if (!world.isBlockLoaded(support) || this.pendingSupportUpdates.contains(support)) {
+                return false;
+            }
+
+            final IBlockState state = world.getBlockState(support);
+            if (BlockFalling.canFallThrough(state) || state.getBlock().isReplaceable(world, support)) {
+                return false;
+            }
+            if (!isFallingBlock(state.getBlock())) {
                 return true;
             }
         }

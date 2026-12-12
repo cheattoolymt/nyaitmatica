@@ -1,5 +1,6 @@
 package fi.dy.masa.litematica.schematic.placement;
 
+import java.io.File;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashSet;
@@ -23,6 +24,7 @@ import net.minecraft.util.math.ChunkPos;
 import net.minecraft.util.math.RayTraceResult;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldServer;
+import fi.dy.masa.litematica.Litematica;
 import fi.dy.masa.litematica.config.Configs;
 import fi.dy.masa.litematica.config.Hotkeys;
 import fi.dy.masa.litematica.data.DataManager;
@@ -55,6 +57,7 @@ import fi.dy.masa.malilib.util.WorldUtils;
 public class SchematicPlacementManager
 {
     private final List<SchematicPlacement> schematicPlacements = new ArrayList<>();
+    private JsonObject previousPlacements = new JsonObject();
     private final HashMultimap<ChunkPos, SchematicPlacement> schematicsTouchingChunk = HashMultimap.create();
     private final ArrayListMultimap<SubChunkPos, PlacementPart> touchedVolumesInSubChunk = ArrayListMultimap.create();
     private final Set<ChunkPos> chunksToRebuild = new HashSet<>();
@@ -308,6 +311,7 @@ public class SchematicPlacementManager
 
         if (ret)
         {
+            this.rememberPlacement(placement);
             placement.onRemoved();
 
             if (update)
@@ -371,6 +375,68 @@ public class SchematicPlacementManager
             OverlayRenderer.getInstance().updatePlacementCache();
             // Forget the last viewed material list when changing the placement selection
             DataManager.setMaterialList(null);
+        }
+    }
+
+    @Nullable
+    public SchematicPlacement findPlacementForFile(File source)
+    {
+        String key = sourceKey(source);
+        if (this.selectedPlacement != null && key.equals(sourceKey(this.selectedPlacement.getSourceFile())))
+        {
+            return this.selectedPlacement;
+        }
+
+        for (int i = this.schematicPlacements.size() - 1; i >= 0; i--)
+        {
+            SchematicPlacement placement = this.schematicPlacements.get(i);
+            if (key.equals(sourceKey(placement.getSourceFile())))
+            {
+                return placement;
+            }
+        }
+
+        return null;
+    }
+
+    public SchematicPlacement createPlacementForFile(LitematicaSchematic schematic, File file,
+            BlockPos defaultOrigin, boolean enabled, boolean restore)
+    {
+        String key = sourceKey(file);
+        if (restore && JsonUtils.hasObject(this.previousPlacements, key))
+        {
+            try
+            {
+                SchematicPlacement previous = SchematicPlacement.fromJson(this.previousPlacements.getAsJsonObject(key), schematic);
+                if (previous != null)
+                {
+                    return previous;
+                }
+            }
+            catch (RuntimeException e)
+            {
+                Litematica.logger.warn("Could not restore the previous placement for {}", file, e);
+            }
+        }
+
+        SchematicPlacement placement = SchematicPlacement.createFor(schematic, defaultOrigin,
+                schematic.getMetadata().getName(), enabled, enabled);
+        placement.setSourceFile(file);
+        return placement;
+    }
+
+    @Nullable
+    private static String sourceKey(@Nullable File file)
+    {
+        return file == null ? null : file.getAbsoluteFile().toPath().normalize().toString();
+    }
+
+    private void rememberPlacement(SchematicPlacement placement)
+    {
+        File file = placement.getSourceFile();
+        if (file != null && placement.shouldBeSaved() && Configs.Generic.RESTORE_PLACEMENT_ON_REOPEN.getBooleanValue())
+        {
+            this.previousPlacements.add(sourceKey(file), placement.toJson(file));
         }
     }
 
@@ -752,6 +818,7 @@ public class SchematicPlacementManager
 
     public void clear()
     {
+        this.previousPlacements = new JsonObject();
         this.schematicPlacements.clear();
         this.selectedPlacement = null;
         this.schematicsTouchingChunk.clear();
@@ -766,6 +833,19 @@ public class SchematicPlacementManager
     public JsonObject toJson()
     {
         JsonObject obj = new JsonObject();
+
+        for (SchematicPlacement placement : this.schematicPlacements)
+        {
+            this.rememberPlacement(placement);
+        }
+        if (this.selectedPlacement != null)
+        {
+            this.rememberPlacement(this.selectedPlacement);
+        }
+        if (!this.previousPlacements.entrySet().isEmpty())
+        {
+            obj.add("previous_placements", this.previousPlacements);
+        }
 
         if (this.schematicPlacements.size() > 0)
         {
@@ -814,6 +894,10 @@ public class SchematicPlacementManager
     public void loadFromJson(JsonObject obj)
     {
         this.clear();
+        if (JsonUtils.hasObject(obj, "previous_placements"))
+        {
+            this.previousPlacements = obj.getAsJsonObject("previous_placements");
+        }
 
         if (JsonUtils.hasArray(obj, "placements"))
         {

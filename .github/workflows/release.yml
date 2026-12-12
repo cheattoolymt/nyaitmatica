@@ -74,7 +74,11 @@ jobs:
               }
           }
           GRADLE
-          ./gradlew --no-daemon --init-script "$RUNNER_TEMP/forge-release.init.gradle" :build :malilib:build
+          tasks=(:build)
+          if grep -Fxq "include 'malilib'" settings.gradle; then
+            tasks+=(:malilib:build)
+          fi
+          ./gradlew --no-daemon --init-script "$RUNNER_TEMP/forge-release.init.gradle" "${tasks[@]}"
 
       - name: Package and verify release assets
         shell: bash
@@ -88,14 +92,19 @@ jobs:
           version = os.environ["MOD_VERSION"]
           prefix = f"Nyaitmatica-1.12.2-{version}"
           mod = Path(f"build/libs/nyaitmatica-1.12.2-{version}.jar")
-          library, = Path("dependencies/malilib/build/libs").glob("malilib-forge-1.12.2-*.jar")
+          libraries = list(Path("dependencies/malilib/build/libs").glob("malilib-forge-1.12.2-*.jar"))
           with ZipFile(mod) as jar:
               metadata, = json.loads(jar.read("mcmod.info"))
               if metadata["version"] != version:
                   raise SystemExit(f"Release tag and JAR version differ: {version} vs {metadata['version']}")
+              if not libraries and (
+                  metadata.get("dependencies") or
+                  "fi/dy/masa/malilib/MaLiLib.class" not in jar.namelist()
+              ):
+                  raise SystemExit("The standalone JAR must embed MaLiLib.")
 
           with ZipFile(f"{prefix}.zip", "w", ZIP_DEFLATED) as bundle:
-              for jar in (mod, library):
+              for jar in (mod, *libraries):
                   bundle.write(jar, f"{prefix}/mods/{jar.name}")
               for name in ("README.md", "PORTING.md", "TEST-RESULTS.md", "COPYING.txt", "COPYING.LESSER.txt"):
                   bundle.write(name, f"{prefix}/{name}")

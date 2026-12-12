@@ -2,6 +2,7 @@ package fi.dy.masa.litematica.gui;
 
 import java.io.File;
 import java.util.Collection;
+import fi.dy.masa.litematica.config.Configs;
 import fi.dy.masa.litematica.data.DataManager;
 import fi.dy.masa.litematica.data.SchematicHolder;
 import fi.dy.masa.litematica.gui.GuiMainMenu.ButtonListenerChangeMenu;
@@ -141,6 +142,21 @@ public class GuiSchematicLoad extends GuiSchematicBrowserBase
                 return;
             }
 
+            boolean autoPlace = this.type == Type.LOAD_SCHEMATIC && DataManager.getCreatePlacementOnLoad();
+            boolean enabled = !GuiBase.isShiftDown();
+            boolean restore = autoPlace && enabled && Configs.Generic.RESTORE_PLACEMENT_ON_REOPEN.getBooleanValue();
+            SchematicPlacementManager manager = DataManager.getSchematicPlacementManager();
+            if (restore)
+            {
+                SchematicPlacement existing = manager.findPlacementForFile(file);
+                if (existing != null)
+                {
+                    manager.setSelectedSchematicPlacement(existing);
+                    this.gui.addMessage(MessageType.SUCCESS, "litematica.message.placement.reused", existing.getName());
+                    return;
+                }
+            }
+
             this.gui.setNextMessageType(MessageType.ERROR);
             LitematicaSchematic schematic = null;
             FileType fileType = FileType.fromFile(entry.getFullPath());
@@ -172,14 +188,10 @@ public class GuiSchematicLoad extends GuiSchematicBrowserBase
                     SchematicHolder.getInstance().addSchematic(schematic, true);
                     this.gui.addMessage(MessageType.SUCCESS, "litematica.info.schematic_load.schematic_loaded", file.getName());
 
-                    if (DataManager.getCreatePlacementOnLoad())
+                    if (autoPlace)
                     {
                         BlockPos pos = new BlockPos(this.gui.mc.player.getPositionVector());
-                        String name = schematic.getMetadata().getName();
-                        boolean enabled = GuiBase.isShiftDown() == false;
-
-                        SchematicPlacementManager manager = DataManager.getSchematicPlacementManager();
-                        SchematicPlacement placement = SchematicPlacement.createFor(schematic, pos, name, enabled, enabled);
+                        SchematicPlacement placement = manager.createPlacementForFile(schematic, file, pos, enabled, restore);
                         manager.addSchematicPlacement(placement, true);
                         manager.setSelectedSchematicPlacement(placement);
                     }

@@ -9,6 +9,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import fi.dy.masa.litematica.config.Configs;
 import fi.dy.masa.litematica.data.DataManager;
 import fi.dy.masa.litematica.interfaces.IMixinChunkProviderClient;
+import fi.dy.masa.litematica.printer.schematica.SchematicPrinter;
 import fi.dy.masa.litematica.world.ChunkProviderSchematic;
 import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
 import net.minecraft.client.multiplayer.ChunkProviderClient;
@@ -30,10 +31,13 @@ public abstract class MixinChunkProviderClient implements IMixinChunkProviderCli
     @Inject(method = "unloadChunk", at = @At("RETURN"))
     private void onChunkUnload(int x, int z, CallbackInfo ci)
     {
-        if (Configs.Generic.LOAD_ENTIRE_SCHEMATICS.getBooleanValue() == false &&
-            ((Object) this instanceof ChunkProviderSchematic) == false)
+        if (((Object) this instanceof ChunkProviderSchematic) == false)
         {
-            DataManager.getSchematicPlacementManager().onClientChunkUnload(x, z);
+            SchematicPrinter.INSTANCE.onClientChunkUnload(x, z);
+            if (Configs.Generic.LOAD_ENTIRE_SCHEMATICS.getBooleanValue() == false)
+            {
+                DataManager.getSchematicPlacementManager().onClientChunkUnload(x, z);
+            }
         }
     }
 }

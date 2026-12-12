@@ -2,123 +2,119 @@ buildscript {
     repositories {
         mavenCentral()
         maven { url = 'https://maven.minecraftforge.net/' }
-        maven { url = 'https://repo.spongepowered.org/maven/' }
     }
-    configurations.create('legacyMixin')
+    configurations.classpath.resolutionStrategy.force 'net.minecraftforge:artifactural:1.0.13'
     dependencies {
         classpath 'net.minecraftforge.gradle:ForgeGradle:3.0.197'
-        add('legacyMixin', 'org.spongepowered:mixin:0.7.11-20180703.121122-1') { transitive = false }
     }
 }
 
-allprojects {
-    apply plugin: 'java'
-    apply plugin: 'net.minecraftforge.gradle'
+apply plugin: 'java'
+apply plugin: 'net.minecraftforge.gradle'
 
-    def isLibrary = project.name == 'malilib'
-    group = 'fi.dy.masa'
-    version = isLibrary ? '0.10.0-dev.23' : '0.11'
-    archivesBaseName = isLibrary ? 'malilib-forge-1.12.2' : 'nyaitmatica-1.12.2'
-    sourceCompatibility = targetCompatibility = '1.8'
+group = 'fi.dy.masa'
+version = '0.20'
+archivesBaseName = 'nyaitmatica-1.12.2'
+sourceCompatibility = targetCompatibility = '1.8'
 
-    def mixin = files(rootProject.buildscript.configurations.legacyMixin)
-    configurations { mixinRuntime }
-    dependencies {
-        minecraft 'net.minecraftforge:forge:1.12.2-14.23.5.2860'
-        compileOnly mixin
-        annotationProcessor mixin
-        annotationProcessor 'com.google.guava:guava:21.0'
-        annotationProcessor 'com.google.code.gson:gson:2.8.0'
-        annotationProcessor 'org.ow2.asm:asm-debug-all:5.2'
-        if (isLibrary) {
-            mixinRuntime mixin
+def mixin = files('.github/release-dependencies/mixin-0.7.11-20180703.121122-1.jar')
+def maLiLib = file('dependencies/malilib')
+configurations { mixinRuntime }
+dependencies {
+    minecraft 'net.minecraftforge:forge:1.12.2-14.23.5.2860'
+    compileOnly mixin
+    annotationProcessor mixin
+    annotationProcessor 'com.google.guava:guava:21.0'
+    annotationProcessor 'com.google.code.gson:gson:2.8.0'
+    annotationProcessor 'org.ow2.asm:asm-debug-all:5.2'
+    mixinRuntime mixin
+    runtimeOnly mixin
+}
+
+minecraft {
+    mappings channel: 'stable', version: '39-1.12'
+    runs {
+        client {
+            workingDirectory project.file('run')
+            jvmArg '-Dfml.coreMods.load=fi.dy.masa.litematica.core.LitematicaCore'
         }
     }
+}
 
-    minecraft {
-        mappings channel: 'stable', version: '39-1.12'
-        if (!isLibrary) {
-            runs {
-                client {
-                    workingDirectory project.file('run')
-                    jvmArg '-Dfml.coreMods.load=fi.dy.masa.malilib.core.MaLiLibCore,fi.dy.masa.litematica.core.LitematicaCore'
-                }
-            }
-        }
-    }
+def generatedSources = file("$buildDir/generated/versionedJava")
+def refmap = file("$buildDir/generated/mixins/mixins.litematica.refmap.json")
+def mixinSrg = file("$buildDir/generated/mixins/mixins.srg")
 
-    def corePlugin = isLibrary ? 'fi.dy.masa.malilib.core.MaLiLibCore' : 'fi.dy.masa.litematica.core.LitematicaCore'
-    def mixinName = isLibrary ? 'malilib' : 'litematica'
-    def generatedSources = file("$buildDir/generated/versionedJava")
-    def refmap = file("$buildDir/generated/mixins/mixins.${mixinName}.refmap.json")
-    def mixinSrg = file("$buildDir/generated/mixins/mixins.srg")
-
-    task versionSources(type: Sync) {
-        from 'src/main/java'
-        into generatedSources
-        inputs.property 'modVersion', project.version
-        filesMatching(['**/Reference.java', '**/MaLiLibReference.java']) {
+task versionSources(type: Sync) {
+    from('src/main/java') {
+        filesMatching('**/Reference.java') {
             filter { line -> line.replace('@MOD_VERSION@', project.version.toString()) }
         }
     }
-
-    tasks.named("createMcpToSrg").configure {
-        format = "SRG"
-        output = file("$buildDir/createMcpToSrg/output.srg")
-    }
-
-    sourceSets.main.java.setSrcDirs([generatedSources])
-    compileJava {
-        dependsOn versionSources, tasks.named('createMcpToSrg')
-        options.encoding = 'UTF-8'
-        outputs.files refmap, mixinSrg
-        doFirst {
-            refmap.parentFile.mkdirs()
-            options.compilerArgs += [
-                    "-AreobfSrgFile=${tasks.createMcpToSrg.output}".toString(),
-                    "-AoutSrgFile=${mixinSrg}".toString(),
-                    "-AoutRefMapFile=${refmap}".toString(),
-                    '-AdefaultObfuscationEnv=searge'
-            ]
+    from("$maLiLib/src/main/java") {
+        filesMatching('**/MaLiLibReference.java') {
+            filter { line -> line.replace('@MOD_VERSION@', '0.10.0-dev.23') }
         }
     }
+    into generatedSources
+    inputs.property 'modVersion', project.version
+    inputs.property 'maLiLibVersion', '0.10.0-dev.23'
+}
 
-    processResources {
-        dependsOn compileJava
-        from refmap
-        exclude '**/*.xcf'
-        inputs.property 'modVersion', project.version
-        filesMatching('mcmod.info') {
-            expand mod_version: project.version, minecraft_version: '1.12.2'
-        }
-    }
+tasks.named("createMcpToSrg").configure {
+    format = "SRG"
+    output = file("$buildDir/createMcpToSrg/output.srg")
+}
 
-    jar {
-        manifest.attributes(
-                'FMLCorePlugin': corePlugin,
-                'FMLCorePluginContainsFMLMod': 'true',
-                'ForceLoadAsMod': 'true'
-        )
-        into('META-INF/licenses') {
-            from fileTree(projectDir) {
-                include 'COPYING*.txt', 'licenses/*.txt', 'licenses/*.md'
-            }
-        }
-        if (isLibrary) {
-            manifest.attributes('TweakClass': 'org.spongepowered.asm.launch.MixinTweaker', 'TweakOrder': 0)
-            from({ configurations.mixinRuntime.collect { zipTree(it) } }) {
-                exclude 'META-INF/MANIFEST.MF', 'META-INF/*.SF', 'META-INF/*.DSA', 'META-INF/*.RSA'
-            }
-        }
-        finalizedBy 'reobfJar'
-    }
-
-    afterEvaluate {
-        tasks.reobfJar.extraMapping mixinSrg
+sourceSets.main.java.setSrcDirs([generatedSources])
+compileJava {
+    dependsOn versionSources, tasks.named('createMcpToSrg')
+    options.encoding = 'UTF-8'
+    outputs.files refmap, mixinSrg
+    doFirst {
+        refmap.parentFile.mkdirs()
+        options.compilerArgs += [
+                "-AreobfSrgFile=${tasks.createMcpToSrg.output}".toString(),
+                "-AoutSrgFile=${mixinSrg}".toString(),
+                "-AoutRefMapFile=${refmap}".toString(),
+                '-AdefaultObfuscationEnv=searge'
+        ]
     }
 }
 
-dependencies {
-    implementation project(':malilib')
-    runtimeOnly(files(rootProject.buildscript.configurations.legacyMixin))
+processResources {
+    dependsOn compileJava
+    from refmap
+    from("$maLiLib/src/main/resources") { exclude 'mcmod.info' }
+    exclude '**/*.xcf'
+    inputs.property 'modVersion', project.version
+    filesMatching('mcmod.info') {
+        expand mod_version: project.version, minecraft_version: '1.12.2'
+    }
+}
+
+jar {
+    manifest.attributes(
+            'FMLCorePlugin': 'fi.dy.masa.litematica.core.LitematicaCore',
+            'FMLCorePluginContainsFMLMod': 'true',
+            'ForceLoadAsMod': 'true',
+            'TweakClass': 'org.spongepowered.asm.launch.MixinTweaker',
+            'TweakOrder': 0
+    )
+    into('META-INF/licenses') {
+        from fileTree(projectDir) {
+            include 'COPYING*.txt', 'licenses/*.txt', 'licenses/*.md'
+        }
+    }
+    into('META-INF/licenses/malilib') {
+        from(maLiLib) { include 'COPYING*.txt' }
+    }
+    from({ configurations.mixinRuntime.collect { zipTree(it) } }) {
+        exclude 'META-INF/MANIFEST.MF', 'META-INF/*.SF', 'META-INF/*.DSA', 'META-INF/*.RSA'
+    }
+    finalizedBy 'reobfJar'
+}
+
+afterEvaluate {
+    tasks.reobfJar.extraMapping mixinSrg
 }

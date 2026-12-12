@@ -3,6 +3,7 @@ package fi.dy.masa.malilib.config;
 import java.util.HashMap;
 import java.util.Map;
 import javax.annotation.Nullable;
+import fi.dy.masa.malilib.config.options.ConfigBase;
 
 public class ConfigManager implements IConfigManager
 {
@@ -19,7 +20,14 @@ public class ConfigManager implements IConfigManager
     public void registerConfigHandler(String modId, IConfigHandler handler)
     {
         String modName = handler.getModName();
-        handler.getConfigsPerCategories().values().forEach((list) -> { list.forEach((config) -> { config.setModName(modName); } ); } );
+        handler.getConfigsPerCategories().values().forEach(list -> list.forEach(config ->
+        {
+            config.setModName(modName);
+            if (config instanceof ConfigBase)
+            {
+                ((ConfigBase<?>) config).setLocalizationKey(modId + ".config.option." + config.getName());
+            }
+        }));
 
         this.configHandlers.put(modId, handler);
     }

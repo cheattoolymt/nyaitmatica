@@ -1,5 +1,19 @@
 # テスト結果
 
+## 0.20 の検証
+
+Minecraft 1.12.2、Forge 14.23.5.2860、OpenJDK 8 で確認しました。
+
+| 検証項目 | 結果 |
+| --- | --- |
+| 単一 JAR | Nyaitmatica の JAR だけを入れたプロファイルで Forge の読み込みが完了 |
+| 配置の復元 | サバイバルの専用サーバーにクライアント再起動後に再接続し、同じ `.schematic` を開いて座標・回転・反転・ロックを確認。再度開いても配置は増えず、設定をオフにすると現在位置に新規配置された |
+| 落下ブロック | 専用サーバーで、支えができるまで砂と赤色コンクリートパウダーの設置を保留。丸石を補充すると丸石、砂、パウダーの順に積まれ、サーバー側でも三段のブロック状態と別の支えのない砂の位置が空気のままであることを確認 |
+| 日本語表示 | Minecraft の言語を日本語に設定し、前回配置を再利用する設定名と内蔵 MaLiLib のキー入力設定名を確認 |
+| 起動互換性 | Baritone Standalone Forge 1.2.19 と公開版 Seppuku 3.3.0 を併用した構成で Forge の読み込みが完了 |
+
+プライベート版 Seppuku フォークは検証範囲外です。
+
 ## 0.1.1 の起動検証
 
 Java 8 と Forge 14.23.5.2860 を使い、Baritone Standalone Forge 1.2.19 と公開版 Seppuku 3.3.0 を併用しました。0.1.0 では `MixinGuiScreen` の準備で `MixinTargetAlreadyLoadedException` が発生しました。0.1.1 では Baritone の Mixin が `GuiScreen` に適用され、Minecraft のウィンドウ表示と Forge の MOD 読み込み完了を確認しました。Nyaitmatica と MaLiLib だけの構成でも起動を確認しました。プライベート版 Seppuku フォークは利用者側での確認が必要です。

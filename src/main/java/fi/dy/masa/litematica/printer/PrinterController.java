@@ -60,6 +60,7 @@ public final class PrinterController
     public void reset()
     {
         this.stop();
+        this.printer.resetPendingSupportUpdates();
         this.ticks = -1;
         this.sampledPlayer = null;
         this.playerPosition = null;

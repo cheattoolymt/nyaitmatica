@@ -69,6 +69,8 @@ public class SchematicPlacement
     @Nullable
     private File schematicFile;
     @Nullable
+    private File sourceFile;
+    @Nullable
     private String selectedSubRegionName;
     @Nullable
     private MaterialListBase materialList;
@@ -77,6 +79,7 @@ public class SchematicPlacement
     {
         this.schematic = schematic;
         this.schematicFile = schematic.getFile();
+        this.sourceFile = this.schematicFile;
         this.origin = origin;
         this.name = name;
         this.subRegionCount = schematic.getSubRegionCount();
@@ -886,7 +889,24 @@ public class SchematicPlacement
     @Nullable
     public JsonObject toJson()
     {
-        if (this.schematic.getFile() != null)
+        return this.toJson(this.schematic.getFile());
+    }
+
+    @Nullable
+    File getSourceFile()
+    {
+        return this.sourceFile;
+    }
+
+    void setSourceFile(File file)
+    {
+        this.sourceFile = file;
+    }
+
+    @Nullable
+    JsonObject toJson(@Nullable File file)
+    {
+        if (file != null)
         {
             JsonObject obj = new JsonObject();
             JsonArray arr = new JsonArray();
@@ -895,7 +915,7 @@ public class SchematicPlacement
             arr.add(this.origin.getY());
             arr.add(this.origin.getZ());
 
-            obj.add("schematic", new JsonPrimitive(this.schematic.getFile().getAbsolutePath()));
+            obj.add("schematic", new JsonPrimitive(file.getAbsolutePath()));
             obj.add("name", new JsonPrimitive(this.name));
             obj.add("origin", arr);
             obj.add("rotation", new JsonPrimitive(this.rotation.name()));
@@ -945,6 +965,12 @@ public class SchematicPlacement
     @Nullable
     public static SchematicPlacement fromJson(JsonObject obj)
     {
+        return fromJson(obj, null);
+    }
+
+    @Nullable
+    static SchematicPlacement fromJson(JsonObject obj, @Nullable LitematicaSchematic loadedSchematic)
+    {
         if (JsonUtils.hasString(obj, "schematic") &&
             JsonUtils.hasString(obj, "name") &&
             JsonUtils.hasArray(obj, "origin") &&
@@ -953,7 +979,8 @@ public class SchematicPlacement
             JsonUtils.hasArray(obj, "placements"))
         {
             File file = new File(obj.get("schematic").getAsString());
-            LitematicaSchematic schematic = SchematicHolder.getInstance().getOrLoad(file);
+            LitematicaSchematic schematic = loadedSchematic == null
+                    ? SchematicHolder.getInstance().getOrLoad(file) : loadedSchematic;
 
             if (schematic == null)
             {
@@ -977,6 +1004,7 @@ public class SchematicPlacement
             boolean enableRender = JsonUtils.getBoolean(obj, "enable_render");
 
             SchematicPlacement schematicPlacement = new SchematicPlacement(schematic, pos, name, enabled, enableRender);
+            schematicPlacement.sourceFile = file;
             schematicPlacement.rotation = rotation;
             schematicPlacement.mirror = mirror;
             schematicPlacement.ignoreEntities = JsonUtils.getBoolean(obj, "ignore_entities");
@@ -1008,6 +1036,9 @@ public class SchematicPlacement
                 schematicPlacement.selectedSubRegionName = JsonUtils.getString(obj, "selected_region");
             }
 
+            // Keep defaults for new regions when the schematic at this path has been edited.
+            schematic.getAreaPositions().forEach((regionName, regionPos) ->
+                    schematicPlacement.relativeSubRegionPlacements.put(regionName, new SubRegionPlacement(regionPos, regionName)));
             JsonArray placementArr = obj.get("placements").getAsJsonArray();
 
             for (int i = 0; i < placementArr.size(); ++i)
@@ -1023,9 +1054,9 @@ public class SchematicPlacement
                     {
                         SubRegionPlacement placement = SubRegionPlacement.fromJson(placementObj.get("placement").getAsJsonObject());
 
-                        if (placement != null)
+                        String placementName = placementObj.get("name").getAsString();
+                        if (placement != null && schematicPlacement.relativeSubRegionPlacements.containsKey(placementName))
                         {
-                            String placementName = placementObj.get("name").getAsString();
                             schematicPlacement.relativeSubRegionPlacements.put(placementName, placement);
                         }
                     }

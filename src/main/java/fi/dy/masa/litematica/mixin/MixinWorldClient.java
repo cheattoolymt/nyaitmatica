@@ -5,6 +5,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import fi.dy.masa.litematica.config.Configs;
+import fi.dy.masa.litematica.printer.schematica.SchematicPrinter;
 import fi.dy.masa.litematica.schematic.verifier.SchematicVerifier;
 import fi.dy.masa.litematica.util.SchematicWorldRefresher;
 import net.minecraft.block.state.IBlockState;
@@ -27,6 +28,7 @@ public abstract class MixinWorldClient extends World
     @Inject(method = "invalidateRegionAndSetBlock", at = @At("HEAD"))
     private void onInvalidateRegionAndSetBlock(BlockPos pos, IBlockState state, CallbackInfoReturnable<Boolean> ci)
     {
+        SchematicPrinter.INSTANCE.onServerBlockUpdate(pos);
         SchematicVerifier.markVerifierBlockChanges(pos);
 
         if (Configs.Visuals.ENABLE_RENDERING.getBooleanValue() &&

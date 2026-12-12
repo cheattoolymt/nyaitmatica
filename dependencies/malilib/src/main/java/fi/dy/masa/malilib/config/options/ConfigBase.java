@@ -4,6 +4,7 @@ import javax.annotation.Nullable;
 import fi.dy.masa.malilib.config.ConfigType;
 import fi.dy.masa.malilib.interfaces.IValueChangeCallback;
 import fi.dy.masa.malilib.util.StringUtils;
+import net.minecraft.client.resources.I18n;
 
 public abstract class ConfigBase<T extends IConfigBase> implements IConfigBase, IConfigResettable, IConfigNotifiable<T>
 {
@@ -12,6 +13,8 @@ public abstract class ConfigBase<T extends IConfigBase> implements IConfigBase, 
     private final String prettyName;
     private String comment;
     private String modName = "";
+    @Nullable
+    private String localizationKey;
     @Nullable
     private IValueChangeCallback<T> callback;
 
@@ -43,14 +46,38 @@ public abstract class ConfigBase<T extends IConfigBase> implements IConfigBase, 
     @Override
     public String getPrettyName()
     {
-        return StringUtils.translate(this.prettyName);
+        return this.getLocalizedText("", this.prettyName);
     }
 
     @Override
     @Nullable
     public String getComment()
     {
-        return StringUtils.translate(this.comment);
+        return this.getLocalizedText(".comment", this.comment);
+    }
+
+    @Override
+    public String getConfigGuiDisplayName()
+    {
+        return this.getLocalizedText("", this.name);
+    }
+
+    public void setLocalizationKey(String key)
+    {
+        this.localizationKey = key;
+    }
+
+    private String getLocalizedText(String suffix, String fallback)
+    {
+        if (this.localizationKey != null)
+        {
+            String key = this.localizationKey + suffix;
+            if (I18n.hasKey(key))
+            {
+                return StringUtils.translate(key);
+            }
+        }
+        return StringUtils.translate(fallback);
     }
 
     public void setComment(String comment)
