@@ -1,0 +1,13 @@
+{
+    "required": true,
+    "package": "fi.dy.masa.malilib.core.mixin",
+    "refmap": "mixins.malilib.refmap.json",
+    "minVersion": "0.7",
+    "compatibilityLevel": "JAVA_8",
+    "client": [
+        "MixinMinecraft"
+    ],
+    "injectors": {
+        "defaultRequire": 1
+    }
+}

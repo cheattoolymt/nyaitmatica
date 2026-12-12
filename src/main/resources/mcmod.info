@@ -1,0 +1,21 @@
+[
+    {
+        "modid": "litematica",
+        "name": "Nyaitmatica",
+        "description": "Unofficial Litematica fork with the Schematica Printer for Minecraft Forge 1.12.2.",
+        "version": "${mod_version}",
+        "mcversion": "${minecraft_version}",
+        "url": "https://github.com/cheattoolymt/nyaitmatica",
+        "updateUrl": "",
+        "authorList": [
+            "masa",
+            "Jadran \"Lunatrius\" Kotnik (Printer)"
+        ],
+        "credits": "Based on Litematica by masa and Schematica by Lunatrius.",
+        "logoFile": "nyaitmatica-logo.png",
+        "screenshots": [],
+        "dependencies": [
+            "malilib"
+        ]
+    }
+]

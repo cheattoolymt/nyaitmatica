@@ -1,0 +1,4 @@
+rootProject.name = 'Nyaitmatica'
+include 'malilib'
+project(':malilib').projectDir = file('dependencies/malilib')
+project(':malilib').buildFileName = 'nyaitmatica-dependency.gradle'
