@@ -46,7 +46,15 @@ jobs:
           java-version: '8'
 
       - name: Build Nyaitmatica and MaLiLib
-        run: ./gradlew --no-daemon :build :malilib:build
+        shell: bash
+        run: |
+          cat > "$RUNNER_TEMP/forge-release.init.gradle" <<'GRADLE'
+          gradle.beforeProject { project ->
+              // ForgeGradle 3 requests 1.0.+, which queries unrelated Maven mirrors.
+              project.buildscript.configurations.classpath.resolutionStrategy.force 'net.minecraftforge:artifactural:1.0.13'
+          }
+          GRADLE
+          ./gradlew --no-daemon --init-script "$RUNNER_TEMP/forge-release.init.gradle" :build :malilib:build
 
       - name: Package and verify release assets
         shell: bash
