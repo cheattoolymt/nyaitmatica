@@ -39,6 +39,14 @@ jobs:
           ref: refs/tags/${{ env.RELEASE_TAG }}
           persist-credentials: false
 
+      - name: Check out the pinned release dependency
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.workflow_sha }}
+          path: .release-automation
+          sparse-checkout: .github/release-dependencies
+          persist-credentials: false
+
       - name: Set up Java 8
         uses: actions/setup-java@v4
         with:
@@ -48,10 +56,22 @@ jobs:
       - name: Build Nyaitmatica and MaLiLib
         shell: bash
         run: |
+          dependency_dir="$GITHUB_WORKSPACE/.release-automation/.github/release-dependencies"
+          (cd "$dependency_dir" && sha256sum -c SHA256SUMS)
+          export RELEASE_MIXIN_JAR="$dependency_dir/mixin-0.7.11-20180703.121122-1.jar"
           cat > "$RUNNER_TEMP/forge-release.init.gradle" <<'GRADLE'
           gradle.beforeProject { project ->
               // ForgeGradle 3 requests 1.0.+, which queries unrelated Maven mirrors.
               project.buildscript.configurations.classpath.resolutionStrategy.force 'net.minecraftforge:artifactural:1.0.13'
+              project.buildscript.configurations.all { configuration ->
+                  if (configuration.name == 'legacyMixin') {
+                      configuration.withDependencies { dependencies ->
+                          // Use the same pinned build, archived for when the legacy repository is unavailable.
+                          dependencies.clear()
+                          dependencies.add(project.dependencies.create(project.files(System.getenv('RELEASE_MIXIN_JAR'))))
+                      }
+                  }
+              }
           }
           GRADLE
           ./gradlew --no-daemon --init-script "$RUNNER_TEMP/forge-release.init.gradle" :build :malilib:build
