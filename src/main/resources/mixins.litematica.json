@@ -1,0 +1,29 @@
+{
+    "required": true,
+    "package": "fi.dy.masa.litematica.mixin",
+    "refmap": "mixins.litematica.refmap.json",
+    "minVersion": "0.7",
+    "compatibilityLevel": "JAVA_8",
+    "client": [
+        "IMixinBlockRendererDispatcher",
+        "IMixinCompiledChunk",
+        "IMixinDataFixer",
+        "IMixinItemBlockSpecial",
+        "IMixinNBTTagLongArray",
+        "IMixinViewFrustum",
+        "IMixinWorldClient",
+        "MixinBlockRail",
+        "MixinChunk",
+        "MixinChunkProviderClient",
+        "MixinEntityRenderer",
+        "MixinGuiEditSign",
+        "MixinIntegratedServer",
+        "MixinMinecraft",
+        "MixinNetHandlerPlayClient",
+        "MixinRenderGlobal",
+        "MixinWorldClient"
+    ],
+    "injectors": {
+        "defaultRequire": 1
+    }
+}

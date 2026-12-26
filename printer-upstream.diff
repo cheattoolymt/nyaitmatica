@@ -1,0 +1,487 @@
+--- lunatriuscore/src/main/java/com/github/lunatrius/core/util/math/BlockPosHelper.java
++++ Nyaitmatica/src/main/java/fi/dy/masa/litematica/printer/schematica/math/BlockPosHelper.java
+@@ -1,4 +1,4 @@
+-package com.github.lunatrius.core.util.math;
++package fi.dy.masa.litematica.printer.schematica.math;
+ 
+ import com.google.common.collect.AbstractIterator;
+ import net.minecraft.util.math.BlockPos;
+--- lunatriuscore/src/main/java/com/github/lunatrius/core/util/math/MBlockPos.java
++++ Nyaitmatica/src/main/java/fi/dy/masa/litematica/printer/schematica/math/MBlockPos.java
+@@ -1,4 +1,4 @@
+-package com.github.lunatrius.core.util.math;
++package fi.dy.masa.litematica.printer.schematica.math;
+ 
+ import net.minecraft.entity.Entity;
+ import net.minecraft.util.EnumFacing;
+@@ -161,7 +161,7 @@
+ 
+     @Override
+     public MBlockPos offset(final EnumFacing facing, final int n) {
+-        return new MBlockPos(this.x + facing.getFrontOffsetX() * n, this.y + facing.getFrontOffsetY() * n, this.z + facing.getFrontOffsetZ() * n);
++        return new MBlockPos(this.x + facing.getXOffset() * n, this.y + facing.getYOffset() * n, this.z + facing.getZOffset() * n);
+     }
+ 
+     @Override
+--- schematica/src/main/java/com/github/lunatrius/schematica/block/state/BlockStateHelper.java
++++ Nyaitmatica/src/main/java/fi/dy/masa/litematica/printer/schematica/state/BlockStateHelper.java
+@@ -1,4 +1,4 @@
+-package com.github.lunatrius.schematica.block.state;
++package fi.dy.masa.litematica.printer.schematica.state;
+ 
+ import net.minecraft.block.Block;
+ import net.minecraft.block.properties.IProperty;
+--- schematica/src/main/java/com/github/lunatrius/schematica/client/printer/SchematicPrinter.java
++++ Nyaitmatica/src/main/java/fi/dy/masa/litematica/printer/schematica/SchematicPrinter.java
+@@ -1,18 +1,17 @@
+-package com.github.lunatrius.schematica.client.printer;
+-
+-import com.github.lunatrius.core.util.math.BlockPosHelper;
+-import com.github.lunatrius.core.util.math.MBlockPos;
+-import com.github.lunatrius.schematica.block.state.BlockStateHelper;
+-import com.github.lunatrius.schematica.client.printer.nbtsync.NBTSync;
+-import com.github.lunatrius.schematica.client.printer.nbtsync.SyncRegistry;
+-import com.github.lunatrius.schematica.client.printer.registry.PlacementData;
+-import com.github.lunatrius.schematica.client.printer.registry.PlacementRegistry;
+-import com.github.lunatrius.schematica.client.util.BlockStateToItemStack;
+-import com.github.lunatrius.schematica.client.world.SchematicWorld;
+-import com.github.lunatrius.schematica.handler.ConfigurationHandler;
+-import com.github.lunatrius.schematica.proxy.ClientProxy;
+-import com.github.lunatrius.schematica.reference.Constants;
+-import com.github.lunatrius.schematica.reference.Reference;
++package fi.dy.masa.litematica.printer.schematica;
++
++import fi.dy.masa.litematica.printer.schematica.math.BlockPosHelper;
++import fi.dy.masa.litematica.printer.schematica.math.MBlockPos;
++import fi.dy.masa.litematica.printer.schematica.state.BlockStateHelper;
++import fi.dy.masa.litematica.printer.schematica.nbtsync.NBTSync;
++import fi.dy.masa.litematica.printer.schematica.nbtsync.SyncRegistry;
++import fi.dy.masa.litematica.printer.schematica.registry.PlacementData;
++import fi.dy.masa.litematica.printer.schematica.registry.PlacementRegistry;
++import fi.dy.masa.litematica.printer.schematica.util.BlockStateToItemStack;
++import fi.dy.masa.litematica.printer.PrinterSchematic;
++import fi.dy.masa.litematica.printer.PrinterConfig;
++import fi.dy.masa.litematica.printer.schematica.Constants;
++import fi.dy.masa.litematica.Litematica;
+ import net.minecraft.block.Block;
+ import net.minecraft.block.state.IBlockState;
+ import net.minecraft.client.Minecraft;
+@@ -30,6 +29,7 @@
+ import net.minecraft.util.math.RayTraceResult;
+ import net.minecraft.util.math.Vec3d;
+ import net.minecraft.world.World;
++import fi.dy.masa.malilib.util.IntBoundingBox;
+ import net.minecraftforge.fluids.BlockFluidBase;
+ 
+ import java.util.ArrayList;
+@@ -45,8 +45,8 @@
+     private boolean isEnabled = true;
+     private boolean isPrinting = false;
+ 
+-    private SchematicWorld schematic = null;
+-    private byte[][][] timeout = null;
++    private PrinterSchematic schematic = null;
++    private final HashMap<BlockPos, Byte> timeout = new HashMap<>();
+     private HashMap<BlockPos, Integer> syncBlacklist = new HashMap<BlockPos, Integer>();
+ 
+     public boolean isEnabled() {
+@@ -70,38 +70,34 @@
+         this.isPrinting = isPrinting;
+     }
+ 
+-    public SchematicWorld getSchematic() {
++    public PrinterSchematic getSchematic() {
+         return this.schematic;
+     }
+ 
+-    public void setSchematic(final SchematicWorld schematic) {
++    public void setSchematic(final PrinterSchematic schematic) {
+         this.isPrinting = false;
+         this.schematic = schematic;
+         refresh();
+     }
+ 
+     public void refresh() {
+-        if (this.schematic != null) {
+-            this.timeout = new byte[this.schematic.getWidth()][this.schematic.getHeight()][this.schematic.getLength()];
+-        } else {
+-            this.timeout = null;
+-        }
++        this.timeout.clear();
+         this.syncBlacklist.clear();
+     }
+ 
+-    public boolean print(final WorldClient world, final EntityPlayerSP player) {
+-        final double dX = ClientProxy.playerPosition.x - this.schematic.position.x;
+-        final double dY = ClientProxy.playerPosition.y - this.schematic.position.y;
+-        final double dZ = ClientProxy.playerPosition.z - this.schematic.position.z;
++    public boolean print(final WorldClient world, final EntityPlayerSP player, final Vec3d playerPosition) {
++        final double dX = playerPosition.x - this.schematic.getOrigin().getX();
++        final double dY = playerPosition.y - this.schematic.getOrigin().getY();
++        final double dZ = playerPosition.z - this.schematic.getOrigin().getZ();
+         final int x = (int) Math.floor(dX);
+         final int y = (int) Math.floor(dY);
+         final int z = (int) Math.floor(dZ);
+-        final int range = ConfigurationHandler.placeDistance;
++        final int range = PrinterConfig.PLACE_DISTANCE.getIntegerValue();
+ 
+         final int minX = Math.max(0, x - range);
+         final int maxX = Math.min(this.schematic.getWidth() - 1, x + range);
+-        int minY = Math.max(0, y - range);
+-        int maxY = Math.min(this.schematic.getHeight() - 1, y + range);
++        final int minY = Math.max(0, y - range);
++        final int maxY = Math.min(this.schematic.getHeight() - 1, y + range);
+         final int minZ = Math.max(0, z - range);
+         final int maxZ = Math.min(this.schematic.getLength() - 1, z + range);
+ 
+@@ -112,27 +108,17 @@
+         final int slot = player.inventory.currentItem;
+         final boolean isSneaking = player.isSneaking();
+ 
+-        switch (schematic.layerMode) {
+-        case ALL: break;
+-        case SINGLE_LAYER:
+-            if (schematic.renderingLayer > maxY) {
+-                return false;
+-            }
+-            maxY = schematic.renderingLayer;
+-            //$FALL-THROUGH$
+-        case ALL_BELOW:
+-            if (schematic.renderingLayer < minY) {
+-                return false;
+-            }
+-            maxY = schematic.renderingLayer;
+-            break;
+-        }
++        final IntBoundingBox bounds = this.schematic.clampToLayers(minX, minY, minZ, maxX, maxY, maxZ);
++        if (bounds == null) {
++            return false;
++        }
++        this.schematic.prepareChunks(world, bounds);
+ 
+         syncSneaking(player, true);
+ 
+         final double blockReachDistance = this.minecraft.playerController.getBlockReachDistance() - 0.1;
+         final double blockReachDistanceSq = blockReachDistance * blockReachDistance;
+-        for (final MBlockPos pos : BlockPosHelper.getAllInBoxXZY(minX, minY, minZ, maxX, maxY, maxZ)) {
++        for (final MBlockPos pos : BlockPosHelper.getAllInBoxXZY(bounds.minX, bounds.minY, bounds.minZ, bounds.maxX, bounds.maxY, bounds.maxZ)) {
+             if (pos.distanceSqToCenter(dX, dY, dZ) > blockReachDistanceSq) {
+                 continue;
+             }
+@@ -142,7 +128,7 @@
+                     return syncSlotAndSneaking(player, slot, isSneaking, true);
+                 }
+             } catch (final Exception e) {
+-                Reference.logger.error("Could not place block!", e);
++                Litematica.logger.error("Could not place block!", e);
+                 return syncSlotAndSneaking(player, slot, isSneaking, false);
+             }
+         }
+@@ -157,20 +143,23 @@
+     }
+ 
+     private boolean placeBlock(final WorldClient world, final EntityPlayerSP player, final BlockPos pos) {
+-        final int x = pos.getX();
+-        final int y = pos.getY();
+-        final int z = pos.getZ();
+-        if (this.timeout[x][y][z] > 0) {
+-            this.timeout[x][y][z]--;
+-            return false;
+-        }
+-
+-        final int wx = this.schematic.position.x + x;
+-        final int wy = this.schematic.position.y + y;
+-        final int wz = this.schematic.position.z + z;
+-        final BlockPos realPos = new BlockPos(wx, wy, wz);
+-
+-        final IBlockState blockState = this.schematic.getBlockState(pos);
++        final BlockPos realPos = this.schematic.getOrigin().add(pos);
++        if (!this.schematic.contains(realPos)) {
++            return false;
++        }
++
++        final byte remaining = this.timeout.getOrDefault(realPos, (byte) 0);
++        if (remaining > 0) {
++            if (remaining == 1) {
++                this.timeout.remove(realPos);
++            } else {
++                this.timeout.put(realPos, (byte) (remaining - 1));
++            }
++            return false;
++        }
++
++        final World schematicWorld = this.schematic.getWorld();
++        final IBlockState blockState = schematicWorld.getBlockState(realPos);
+         final IBlockState realBlockState = world.getBlockState(realPos);
+         final Block realBlock = realBlockState.getBlock();
+ 
+@@ -178,7 +167,7 @@
+             // TODO: clean up this mess
+             final NBTSync handler = SyncRegistry.INSTANCE.getHandler(realBlock);
+             if (handler != null) {
+-                this.timeout[x][y][z] = (byte) ConfigurationHandler.timeout;
++                markTimeout(realPos);
+ 
+                 Integer tries = this.syncBlacklist.get(realPos);
+                 if (tries == null) {
+@@ -187,8 +176,8 @@
+                     return false;
+                 }
+ 
+-                Reference.logger.trace("Trying to sync block at {} {}", realPos, tries);
+-                final boolean success = handler.execute(player, this.schematic, pos, world, realPos);
++                Litematica.logger.trace("Trying to sync block at {} {}", realPos, tries);
++                final boolean success = handler.execute(player, schematicWorld, realPos, world, realPos);
+                 if (success) {
+                     this.syncBlacklist.put(realPos, tries + 1);
+                 }
+@@ -199,15 +188,15 @@
+             return false;
+         }
+ 
+-        if (ConfigurationHandler.destroyBlocks && !world.isAirBlock(realPos) && this.minecraft.playerController.isInCreativeMode()) {
++        if (PrinterConfig.DESTROY_BLOCKS.getBooleanValue() && !world.isAirBlock(realPos) && this.minecraft.playerController.isInCreativeMode()) {
+             this.minecraft.playerController.clickBlock(realPos, EnumFacing.DOWN);
+ 
+-            this.timeout[x][y][z] = (byte) ConfigurationHandler.timeout;
+-
+-            return !ConfigurationHandler.destroyInstantly;
+-        }
+-
+-        if (this.schematic.isAirBlock(pos)) {
++            markTimeout(realPos);
++
++            return !PrinterConfig.DESTROY_INSTANTLY.getBooleanValue();
++        }
++
++        if (schematicWorld.isAirBlock(realPos)) {
+             return false;
+         }
+ 
+@@ -215,21 +204,28 @@
+             return false;
+         }
+ 
+-        final ItemStack itemStack = BlockStateToItemStack.getItemStack(blockState, new RayTraceResult(player), this.schematic, pos, player);
++        final ItemStack itemStack = BlockStateToItemStack.getItemStack(blockState, new RayTraceResult(player), schematicWorld, realPos, player);
+         if (itemStack.isEmpty()) {
+-            Reference.logger.debug("{} is missing a mapping!", blockState);
++            Litematica.logger.debug("{} is missing a mapping!", blockState);
+             return false;
+         }
+ 
+         if (placeBlock(world, player, realPos, blockState, itemStack)) {
+-            this.timeout[x][y][z] = (byte) ConfigurationHandler.timeout;
+-
+-            if (!ConfigurationHandler.placeInstantly) {
++            markTimeout(realPos);
++
++            if (!PrinterConfig.PLACE_INSTANTLY.getBooleanValue()) {
+                 return true;
+             }
+         }
+ 
+         return false;
++    }
++
++    private void markTimeout(final BlockPos pos) {
++        final int ticks = PrinterConfig.TIMEOUT.getIntegerValue();
++        if (ticks > 0) {
++            this.timeout.put(pos, (byte) ticks);
++        }
+     }
+ 
+     private boolean isSolid(final World world, final BlockPos pos, final EnumFacing side) {
+@@ -258,7 +254,7 @@
+     }
+ 
+     private List<EnumFacing> getSolidSides(final World world, final BlockPos pos) {
+-        if (!ConfigurationHandler.placeAdjacent) {
++        if (!PrinterConfig.PLACE_ADJACENT.getBooleanValue()) {
+             return Arrays.asList(EnumFacing.VALUES);
+         }
+ 
+@@ -355,7 +351,7 @@
+         */
+ 
+         // FIXME: when an adjacent block is not required the blocks should be placed 1 block away from the actual position (because air is replaceable)
+-        final BlockPos actualPos = ConfigurationHandler.placeAdjacent ? pos : pos.offset(side);
++        final BlockPos actualPos = PrinterConfig.PLACE_ADJACENT.getBooleanValue() ? pos : pos.offset(side);
+         final EnumActionResult result = this.minecraft.playerController.processRightClickBlock(player, world, actualPos, side, hitVec, hand);
+         if ((result != EnumActionResult.SUCCESS)) {
+             return false;
+@@ -377,7 +373,7 @@
+     private boolean swapToItem(final InventoryPlayer inventory, final ItemStack itemStack, final boolean swapSlots) {
+         final int slot = getInventorySlotWithItem(inventory, itemStack);
+ 
+-        if (this.minecraft.playerController.isInCreativeMode() && (slot < Constants.Inventory.InventoryOffset.HOTBAR || slot >= Constants.Inventory.InventoryOffset.HOTBAR + Constants.Inventory.Size.HOTBAR) && ConfigurationHandler.swapSlotsQueue.size() > 0) {
++        if (this.minecraft.playerController.isInCreativeMode() && (slot < Constants.Inventory.InventoryOffset.HOTBAR || slot >= Constants.Inventory.InventoryOffset.HOTBAR + Constants.Inventory.Size.HOTBAR) && PrinterConfig.SWAP_SLOTS_QUEUE.size() > 0) {
+             inventory.currentItem = getNextSlot();
+             inventory.setInventorySlotContents(inventory.currentItem, itemStack.copy());
+             this.minecraft.playerController.sendSlotPacket(inventory.getStackInSlot(inventory.currentItem), Constants.Inventory.SlotOffset.HOTBAR + inventory.currentItem);
+@@ -406,7 +402,7 @@
+     }
+ 
+     private boolean swapSlots(final InventoryPlayer inventory, final int from) {
+-        if (ConfigurationHandler.swapSlotsQueue.size() > 0) {
++        if (PrinterConfig.SWAP_SLOTS_QUEUE.size() > 0) {
+             final int slot = getNextSlot();
+ 
+             swapSlots(from, slot);
+@@ -417,8 +413,8 @@
+     }
+ 
+     private int getNextSlot() {
+-        final int slot = ConfigurationHandler.swapSlotsQueue.poll() % Constants.Inventory.Size.HOTBAR;
+-        ConfigurationHandler.swapSlotsQueue.offer(slot);
++        final int slot = PrinterConfig.SWAP_SLOTS_QUEUE.poll() % Constants.Inventory.Size.HOTBAR;
++        PrinterConfig.SWAP_SLOTS_QUEUE.offer(slot);
+         return slot;
+     }
+ 
+--- schematica/src/main/java/com/github/lunatrius/schematica/client/printer/nbtsync/NBTSync.java
++++ Nyaitmatica/src/main/java/fi/dy/masa/litematica/printer/schematica/nbtsync/NBTSync.java
+@@ -1,4 +1,4 @@
+-package com.github.lunatrius.schematica.client.printer.nbtsync;
++package fi.dy.masa.litematica.printer.schematica.nbtsync;
+ 
+ import net.minecraft.client.Minecraft;
+ import net.minecraft.client.network.NetHandlerPlayClient;
+--- schematica/src/main/java/com/github/lunatrius/schematica/client/printer/nbtsync/NBTSyncCommandBlock.java
++++ Nyaitmatica/src/main/java/fi/dy/masa/litematica/printer/schematica/nbtsync/NBTSyncCommandBlock.java
+@@ -1,4 +1,4 @@
+-package com.github.lunatrius.schematica.client.printer.nbtsync;
++package fi.dy.masa.litematica.printer.schematica.nbtsync;
+ 
+ import io.netty.buffer.Unpooled;
+ import net.minecraft.entity.player.EntityPlayer;
+--- schematica/src/main/java/com/github/lunatrius/schematica/client/printer/nbtsync/NBTSyncSign.java
++++ Nyaitmatica/src/main/java/fi/dy/masa/litematica/printer/schematica/nbtsync/NBTSyncSign.java
+@@ -1,4 +1,4 @@
+-package com.github.lunatrius.schematica.client.printer.nbtsync;
++package fi.dy.masa.litematica.printer.schematica.nbtsync;
+ 
+ import net.minecraft.entity.player.EntityPlayer;
+ import net.minecraft.network.play.client.CPacketUpdateSign;
+--- schematica/src/main/java/com/github/lunatrius/schematica/client/printer/nbtsync/SyncRegistry.java
++++ Nyaitmatica/src/main/java/fi/dy/masa/litematica/printer/schematica/nbtsync/SyncRegistry.java
+@@ -1,4 +1,4 @@
+-package com.github.lunatrius.schematica.client.printer.nbtsync;
++package fi.dy.masa.litematica.printer.schematica.nbtsync;
+ 
+ import net.minecraft.block.Block;
+ import net.minecraft.init.Blocks;
+--- schematica/src/main/java/com/github/lunatrius/schematica/client/printer/registry/IExtraClick.java
++++ Nyaitmatica/src/main/java/fi/dy/masa/litematica/printer/schematica/registry/IExtraClick.java
+@@ -1,4 +1,4 @@
+-package com.github.lunatrius.schematica.client.printer.registry;
++package fi.dy.masa.litematica.printer.schematica.registry;
+ 
+ import net.minecraft.block.state.IBlockState;
+ 
+--- schematica/src/main/java/com/github/lunatrius/schematica/client/printer/registry/IOffset.java
++++ Nyaitmatica/src/main/java/fi/dy/masa/litematica/printer/schematica/registry/IOffset.java
+@@ -1,4 +1,4 @@
+-package com.github.lunatrius.schematica.client.printer.registry;
++package fi.dy.masa.litematica.printer.schematica.registry;
+ 
+ import net.minecraft.block.state.IBlockState;
+ 
+--- schematica/src/main/java/com/github/lunatrius/schematica/client/printer/registry/IValidBlockFacing.java
++++ Nyaitmatica/src/main/java/fi/dy/masa/litematica/printer/schematica/registry/IValidBlockFacing.java
+@@ -1,4 +1,4 @@
+-package com.github.lunatrius.schematica.client.printer.registry;
++package fi.dy.masa.litematica.printer.schematica.registry;
+ 
+ import net.minecraft.block.state.IBlockState;
+ import net.minecraft.util.EnumFacing;
+--- schematica/src/main/java/com/github/lunatrius/schematica/client/printer/registry/IValidPlayerFacing.java
++++ Nyaitmatica/src/main/java/fi/dy/masa/litematica/printer/schematica/registry/IValidPlayerFacing.java
+@@ -1,4 +1,4 @@
+-package com.github.lunatrius.schematica.client.printer.registry;
++package fi.dy.masa.litematica.printer.schematica.registry;
+ 
+ import net.minecraft.block.state.IBlockState;
+ import net.minecraft.entity.player.EntityPlayer;
+--- schematica/src/main/java/com/github/lunatrius/schematica/client/printer/registry/PlacementData.java
++++ Nyaitmatica/src/main/java/fi/dy/masa/litematica/printer/schematica/registry/PlacementData.java
+@@ -1,4 +1,4 @@
+-package com.github.lunatrius.schematica.client.printer.registry;
++package fi.dy.masa.litematica.printer.schematica.registry;
+ 
+ import net.minecraft.block.state.IBlockState;
+ import net.minecraft.entity.player.EntityPlayer;
+--- schematica/src/main/java/com/github/lunatrius/schematica/client/printer/registry/PlacementRegistry.java
++++ Nyaitmatica/src/main/java/fi/dy/masa/litematica/printer/schematica/registry/PlacementRegistry.java
+@@ -1,6 +1,6 @@
+-package com.github.lunatrius.schematica.client.printer.registry;
+-
+-import com.github.lunatrius.schematica.block.state.BlockStateHelper;
++package fi.dy.masa.litematica.printer.schematica.registry;
++
++import fi.dy.masa.litematica.printer.schematica.state.BlockStateHelper;
+ import net.minecraft.block.Block;
+ import net.minecraft.block.BlockButton;
+ import net.minecraft.block.BlockChest;
+--- schematica/src/main/java/com/github/lunatrius/schematica/client/util/BlockStateToItemStack.java
++++ Nyaitmatica/src/main/java/fi/dy/masa/litematica/printer/schematica/util/BlockStateToItemStack.java
+@@ -1,18 +1,18 @@
+-package com.github.lunatrius.schematica.client.util;
++package fi.dy.masa.litematica.printer.schematica.util;
+ 
+-import com.github.lunatrius.schematica.client.world.SchematicWorld;
+-import com.github.lunatrius.schematica.reference.Reference;
++import fi.dy.masa.litematica.Litematica;
+ import mcp.MethodsReturnNonnullByDefault;
+ import net.minecraft.block.Block;
+ import net.minecraft.block.state.IBlockState;
+ import net.minecraft.entity.player.EntityPlayer;
++import net.minecraft.world.World;
+ import net.minecraft.item.ItemStack;
+ import net.minecraft.util.math.BlockPos;
+ import net.minecraft.util.math.RayTraceResult;
+ 
+ @MethodsReturnNonnullByDefault
+ public class BlockStateToItemStack {
+-    public static ItemStack getItemStack(final IBlockState blockState, final RayTraceResult rayTraceResult, final SchematicWorld world, final BlockPos pos, final EntityPlayer player) {
++    public static ItemStack getItemStack(final IBlockState blockState, final RayTraceResult rayTraceResult, final World world, final BlockPos pos, final EntityPlayer player) {
+         final Block block = blockState.getBlock();
+ 
+         try {
+@@ -21,7 +21,7 @@
+                 return itemStack;
+             }
+         } catch (final Exception e) {
+-            Reference.logger.debug("Could not get the pick block for: {}", blockState, e);
++            Litematica.logger.debug("Could not get the pick block for: {}", blockState, e);
+         }
+ 
+         return ItemStack.EMPTY;
+--- schematica/src/main/java/com/github/lunatrius/schematica/reference/Constants.java
++++ Nyaitmatica/src/main/java/fi/dy/masa/litematica/printer/schematica/Constants.java
+@@ -1,4 +1,4 @@
+-package com.github.lunatrius.schematica.reference;
++package fi.dy.masa.litematica.printer.schematica;
+ 
+ public final class Constants {
+     public static final class Inventory {
+@@ -24,19 +24,4 @@
+         }
+     }
+ 
+-    public static final class Network {
+-        public static final int TIMEOUT = 15 * 20;
+-        public static final int RETRIES = 5;
+-    }
+-
+-    public static final class SchematicChunk {
+-        public static final int WIDTH = 16;
+-        public static final int HEIGHT = 16;
+-        public static final int LENGTH = 16;
+-    }
+-
+-    public static final class World {
+-        public static final int MINIMUM_COORD = -30000000;
+-        public static final int MAXIMUM_COORD = +30000000;
+-    }
+ }

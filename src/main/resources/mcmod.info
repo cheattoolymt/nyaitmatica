@@ -1,0 +1,18 @@
+[
+    {
+        "modid": "litematica",
+        "name": "Nyaitmatica",
+        "description": "Unofficial Litematica fork with the Schematica Printer, Printer+ and embedded Baritone for Minecraft Forge 1.12.2.",
+        "version": "${mod_version}",
+        "mcversion": "${minecraft_version}",
+        "url": "https://github.com/cheattoolymt/nyaitmatica",
+        "updateUrl": "",
+        "authorList": [
+            "cheattoolymt"
+        ],
+        "credits": "Based on Litematica and MaLiLib by masa, and Schematica by Lunatrius.",
+        "logoFile": "nyaitmatica-logo.png",
+        "screenshots": [],
+        "dependencies": []
+    }
+]

@@ -1,0 +1,94 @@
+Baritone	Baritone連携
+Disabled	無効
+Enabled	有効
+Destination	目的地
+ETA unavailable	到着見込みなし
+Job	ジョブ
+Supply regions	資材置き場
+Options	設定
+START	開始
+PAUSE	一時停止
+RESUME	再開
+STOP	停止
+SAVE JOB	保存
+LOAD JOB	読み込み
+VERIFY	確認
+Here	現在地
+Apply	適用
+Delete	削除
+Add region	範囲追加
+Name	名称
+Start X Y Z	始点 X Y Z
+End X Y Z	終点 X Y Z
+Dimension	ディメンション
+Region %d / %d	範囲 %d / %d
+Construction mode	施工方式
+Protected slots (0–35, comma separated)	保護スロット（0〜35、半角コンマ区切り）
+Use protected slot numbers from 0 to 35.	保護スロットには 0〜35 の番号を指定してください。
+Could not load Printer+ settings.	Printer+ の設定を読み込めませんでした。
+Could not save Printer+ settings.	Printer+ の設定を保存できませんでした。
+Printer+ settings saved.	Printer+ の設定を保存しました。
+Enter a name and valid integer coordinates.	名称と有効な整数座標を入力してください。
+Paused by user.	ユーザー操作で一時停止しました。
+Select an enabled schematic placement.	有効な設計図配置を選んでください。
+Save the schematic to a file and select its placement.	設計図をファイルに保存し、その配置を選んでください。
+Automation is unavailable in this world.	このワールドでは自動操作を利用できません。
+Register a supply region with Apply.	資材置き場で「適用」を押して範囲を登録してください。
+Enable and apply a supply region for dimension %d.	ディメンション %d の資材置き場を有効にして「適用」を押してください。
+Unregistered region. Press Apply.	未登録の範囲です。「適用」で登録します。
+Enable region	有効にする
+Disable region	無効にする
+Applied in dimension %d: %s	ディメンション %d に適用しました：%s
+Dimension %d: %d active supply regions	現在のディメンション %d：有効な登録 %d 件
+World, dimension, or placement does not match the saved job.	保存時のワールド、ディメンション、配置を確認してください。
+Schematic file is missing.	設計図ファイルがありません。
+Enable the existing Printer before starting.	開始前に Printer を設定で有効にしてください。
+World changed or disconnected.	ワールドが切り替わったか、切断されました。
+Stopped by user.	ユーザー操作で停止しました。
+Could not save the job.	ジョブを保存できませんでした。
+Job loaded. Select its placement and press RESUME.	ジョブを読み込みました。対象の配置を選択して再開してください。
+Could not load the saved job.	保存済みジョブの読み込みに失敗しました。
+Printer+ paused because the world connection closed.	接続が終了したため、Printer+を一時停止しました。
+Printer+ paused because Minecraft is closing.	Minecraftを終了するため、Printer+を一時停止しました。
+Printer+ paused because the dimension changed.	ディメンションが変わったため、Printer+を一時停止しました。
+Printer+ paused because the server or save changed.	サーバーまたはセーブが変わったため、Printer+を一時停止しました。
+The client reloaded its world data. Check the placement before resuming.	クライアントがワールドを再読み込みしました。配置を確認して再開してください。
+Printer+ paused because the player died.	プレイヤーが死亡したため、Printer+を一時停止しました。
+Waiting for the current world to become ready.	現在のワールドの準備を待っています。
+Waiting for the active Baritone or Printer task to finish.	実行中の Baritone または Printer の作業が終わるまで待機しています。
+Manual movement paused the job.	手動の移動入力でジョブを一時停止しました。
+Waiting for the screen to close. The job resumes automatically.	画面を閉じるとジョブを自動再開します。
+Checking the schematic file.	設計図ファイルを確認しています。
+Schematic chunks analyzed: %d	解析済みの設計図チャンク：%d
+The schematic or placement changed.	設計図または配置が変更されました。
+Job failed. See the game log.	ジョブでエラーが発生しました。ゲームログを確認してください。
+Build verified.	施工結果を確認しました。
+Verification found missing or unknown blocks.	未施工または未確認のブロックがあります。
+Some schematic chunks could not be verified.	確認できない設計図チャンクがあります。
+Remaining blocks have no reachable support, usable material, or suitable position.	残りのブロックについて支持面、利用可能な材料、施工位置を確認してください。
+Register both blocks of the double chest.	ラージチェストの両側を資材置き場に登録してください。
+A supply chest borders an unloaded chunk. Move closer and resume.	資材チェストの隣のチャンクが未ロードです。箱に近づいて再開してください。
+No usable chest or shulker box was found in the registered supply regions.	登録した資材置き場で、使用できるチェストやシュルカーが見つかりませんでした。
+A supply transfer could not be confirmed.	箱は開きましたが、資材の取り出しを確認できませんでした。
+The server did not send the supply container inventory.	サーバーから資材箱の中身が届きませんでした。
+A registered supply container could not be reached or opened.	登録済みの資材箱に到達できないか、開けませんでした。
+Opened supply containers lacked the required item or variant.	開いた箱に必要なアイテム、または同じ種類・色の資材がありませんでした。
+No usable inventory space for required materials.	必要な資材を入れる空きスロットがありません。
+Correct %d | Missing %d | Unknown %d	施工済み %d ｜ 未施工 %d ｜ 未確認 %d
+Supply trips %d | Elapsed %ds	補給 %d 回 ｜ 経過 %d 秒
+Estimated remaining %ds	推定残り %d 秒
+Section %s | Material %s	施工区画 %s ｜ 材料 %s
+Placing %.2f | Overall %.2f blocks/s	設置中 %.2f ｜ 全工程 %.2f ブロック／秒
+Materials needed: %s	不足資材 %s
+Job recovered from backup. Press RESUME to recheck it.	バックアップから復元しました。再開時に現在の状態を再確認します。
+Materials	材料
+Materials in analyzed sections	解析済み範囲の必要材料
+Current Movement	使用中の移動方式
+Remaining Distance %.1f m	残り距離 %.1f m
+Movement Status	移動状態
+Baritone has not initialized.	Baritone は初期化中です。
+Ground movement	地上移動
+Torch spawn-proofing	松明で湧き潰し
+Torches placed: %d	設置した松明：%d
+Build and torch lighting finished.	施工と松明の設置が完了しました。
+Some torch positions could not be reached or placed.	松明を置けない場所が残っています。
